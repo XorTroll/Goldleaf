@@ -309,46 +309,50 @@ namespace nsp {
 
                     // Control contents belong to the program with the same id_offset; packages may carry more control contents than programs
                     const auto program_id = this->packaged_cnt_meta.header.id + cnt.info.id_offset;
-                    InstallableContent *program_ptr = nullptr;
+                    
+                    auto control_data_found = false;
                     for(auto &program: this->inst_contents) {
                         if(program.meta_key.id == program_id) {
-                            program_ptr = &program;
+                            char control_nca_content_path[FS_MAX_PATH] = {};
+                            snprintf(control_nca_content_path, sizeof(control_nca_content_path), GLEAF_FS_PATH_NAND_INSTALL_TEMP_DIR "/%s", control_nca_file_name.c_str());
+                            FsFileSystem control_nca_fs;
+                            if(!program.icon_path.empty()) {
+                                break;
+                            }
+                            else if(R_SUCCEEDED(fsOpenFileSystemWithId(&control_nca_fs, program_id, FsFileSystemType_ContentControl, control_nca_content_path, FsContentAttributes_All))) {
+                                fs::FspExplorer control_nca_fs_obj(control_nca_fs, "nsp.ControlData");
+                                
+                                const auto cur_lang_name = GetLanguageName(g_Settings.GetLanguage());
+                                std::string icon_dat_cnt;
+                                for(const auto &cnt: control_nca_fs_obj.GetContents()) {
+                                    if(fs::GetExtension(cnt) == "dat") {
+                                        if(icon_dat_cnt.empty()) {
+                                            // Use the first icon if the correct one isn't found
+                                            icon_dat_cnt = cnt;
+                                        }
+
+                                        // Remove the "icon_" prefix
+                                        const auto icon_dat_lang = fs::GetFileName(cnt).substr(__builtin_strlen("icon_"));
+                                        if(cur_lang_name == icon_dat_lang) {
+                                            icon_dat_cnt = cnt;
+                                            break;
+                                        }
+                                    }
+                                }
+
+                                auto sd_exp = fs::GetSdCardExplorer();
+                                program.icon_path = sd_exp->MakeAbsolute(GLEAF_PATH_METADATA_DIR "/" + control_nca_content_id + ".jpg");
+                                control_nca_fs_obj.CopyFile(icon_dat_cnt, program.icon_path);
+                                control_nca_fs_obj.ReadFile("control.nacp", 0, sizeof(program.nacp_data), &program.nacp_data);
+                            }
+
+                            control_data_found = true;
                             break;
                         }
                     }
 
-                    char control_nca_content_path[FS_MAX_PATH] = {};
-                    snprintf(control_nca_content_path, sizeof(control_nca_content_path), GLEAF_FS_PATH_NAND_INSTALL_TEMP_DIR "/%s", control_nca_file_name.c_str());
-                    FsFileSystem control_nca_fs;
-                    if((program_ptr == nullptr) || !program_ptr->icon_path.empty()) {
-                        GLEAF_WARN_FMT("Not reading control data of content %s (id_offset=%u): no program left to attach it to", control_nca_content_id.c_str(), cnt.info.id_offset);
-                    }
-                    else if(R_SUCCEEDED(fsOpenFileSystemWithId(&control_nca_fs, program_id, FsFileSystemType_ContentControl, control_nca_content_path, FsContentAttributes_All))) {
-                        auto &cur_program = *program_ptr;
-                        fs::FspExplorer control_nca_fs_obj(control_nca_fs, "nsp.ControlData");
-                        
-                        const auto cur_lang_name = GetLanguageName(g_Settings.GetLanguage());
-                        std::string icon_dat_cnt;
-                        for(const auto &cnt: control_nca_fs_obj.GetContents()) {
-                            if(fs::GetExtension(cnt) == "dat") {
-                                if(icon_dat_cnt.empty()) {
-                                    // Use the first icon if the correct one isn't found
-                                    icon_dat_cnt = cnt;
-                                }
-
-                                // Remove the "icon_" prefix
-                                const auto icon_dat_lang = fs::GetFileName(cnt).substr(__builtin_strlen("icon_"));
-                                if(cur_lang_name == icon_dat_lang) {
-                                    icon_dat_cnt = cnt;
-                                    break;
-                                }
-                            }
-                        }
-
-                        auto sd_exp = fs::GetSdCardExplorer();
-                        cur_program.icon_path = sd_exp->MakeAbsolute(GLEAF_PATH_METADATA_DIR "/" + control_nca_content_id + ".jpg");
-                        control_nca_fs_obj.CopyFile(icon_dat_cnt, cur_program.icon_path);
-                        control_nca_fs_obj.ReadFile("control.nacp", 0, sizeof(cur_program.nacp_data), &cur_program.nacp_data);
+                    if(!control_data_found) {
+                        GLEAF_WARN_FMT("Unable to read control data of content %s (id_offset=%u): no program left to attach it to", control_nca_content_id.c_str(), cnt.info.id_offset);
                     }
                 }
             }

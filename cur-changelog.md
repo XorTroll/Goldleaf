@@ -1,5 +1,11 @@
 # Master
 
+- Added support for Apple silicon in Quark
+
+- Fixed support for installing NSPs with more control contents than programs
+
+- Fix high CPU usage in Quark by buffering/cleaning logs and doing proper scheduling
+
 # `v1.2.1`
 
 - When previewing images, the preview image in the dialog is now scaled if the dimensions are too large
