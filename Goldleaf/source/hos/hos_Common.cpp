@@ -58,10 +58,14 @@ namespace hos {
             Package1KeyGeneration_20_0_0 = 0x13,
             Package1KeyGeneration_21_0_0 = 0x14,
             Package1KeyGeneration_22_0_0 = 0x15,
+            Package1KeyGeneration_23_0_0 = 0x16,
         };
 
         u8 GetSystemPackage1KeyGeneration() {
-            if(hosversionAtLeast(22,0,0)) {
+            if(hosversionAtLeast(23,0,0)) {
+                return Package1KeyGeneration_23_0_0;
+            }
+            else if(hosversionAtLeast(22,0,0)) {
                 return Package1KeyGeneration_22_0_0;
             }
             else if(hosversionAtLeast(21,0,0)) {
@@ -367,7 +371,10 @@ namespace hos {
                 return "21.0.0 - 22.0.0";
             }
             case Package1KeyGeneration_22_0_0: {
-                return "22.0.0 -";
+                return "22.0.0 - 23.0.0";
+            }
+            case Package1KeyGeneration_23_0_0: {
+                return "23.0.0 -";
             }
             default: {
                 return "<unknown>";
